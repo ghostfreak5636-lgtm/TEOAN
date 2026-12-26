@@ -5,7 +5,7 @@ on:
     branches: [ "main", "master" ]
   pull_request:
     branches: [ "main", "master" ]
-  workflow_dispatch:   # Allows manual trigger from GitHub UI
+  workflow_dispatch:
 
 jobs:
   build:
@@ -25,32 +25,36 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Explicitly request modern packages (the old "tools" package is dead)
+          packages: >
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            cmdline-tools;latest
 
       - name: Grant execute permission for gradlew
         run: |
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
           else
-            echo "No gradlew found yet - Android Studio will generate it on first open"
-          fi
-
-      - name: Build Debug APK
-        run: |
-          if [ -f ./gradlew ]; then
-            ./gradlew assembleDebug --stacktrace
-          else
-            echo "Gradle wrapper missing. Please open the project once in Android Studio to generate gradlew, then push again."
+            echo "No gradlew found."
+            echo "You need to open the project once in Android Studio so it generates the Gradle wrapper,"
+            echo "then commit and push the gradlew + gradle/wrapper/ files."
             exit 1
           fi
 
-      - name: Upload APK
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: TEOAN-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
 
-      - name: Upload Release APK (if exists)
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
           name: TEOAN-release
