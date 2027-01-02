@@ -38,8 +38,45 @@ Everything lives in `localStorage` under the key `undertow.v1`. Export to CSV
 before clearing site data, since clearing browser storage deletes the log.
 There is no server and no sync by design.
 
+## Android
+
+Same app, native, in `app/` (Kotlin + Jetpack Compose). It is not a wrapper —
+it is the same logic written against Compose, storing to `SharedPreferences`
+instead of `localStorage`.
+
+### Get the APK
+
+Every push that touches `app/` builds one:
+
+1. **Actions → Build Android APK → latest green run**
+2. Download the **undertow-debug** artifact
+3. Open the `.apk` on the phone and allow install from unknown sources
+
+No computer and no Android Studio needed. The build runs on GitHub's runners.
+
+### Build locally
+
+```bash
+export ANDROID_HOME=/path/to/android-sdk
+./gradlew :app:assembleDebug        # → app/build/outputs/apk/debug/
+./gradlew :app:testDebugUnitTest    # stats logic
+```
+
+### Layout
+
+```
+app/src/main/java/com/undertow/app/
+  Model.kt        Event, SharedPreferences store, stats
+  Ui.kt           Compose screens
+  MainActivity.kt app state and navigation
+app/src/test/java/com/undertow/app/
+  StatsTest.kt    pure logic tests
+```
+
 ## Legacy
 
-The original Kotlin/Compose Android scaffold is still in the tree
-(`app/`, `gradlew`, `.github/workflows/`) and untouched. It is not used by the
-web app.
+`App/` (capital A) is the original TEOAN scaffold. It is **not** part of the
+Gradle build — `settings.gradle.kts` includes `:app`, which is this app. The
+scaffold has never compiled: its paths were mangled by uploading through the
+GitHub web UI (`src/Main/` instead of `src/main/`, a directory named
+`values ` with a trailing space). Left in place, unused.
