@@ -1,0 +1,78 @@
+name: Web app checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/web-checks.yml'
+  pull_request:
+    paths:
+      - 'docs/**'
+      - '.github/workflows/web-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Validate docs/index.html
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Check the app
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, sys, pathlib
+
+          path = pathlib.Path("docs/index.html")
+          if not path.exists():
+              sys.exit("docs/index.html is missing")
+
+          src = path.read_text(encoding="utf-8")
+          fails = []
+
+          scripts = re.findall(r"<script>(.*?)</script>", src, re.S)
+          if not scripts:
+              sys.exit("no inline <script> found")
+          js = scripts[-1]
+          pathlib.Path("/tmp/app.js").write_text(js, encoding="utf-8")
+
+          r = subprocess.run(["node", "--check", "/tmp/app.js"], capture_output=True, text=True)
+          if r.returncode != 0:
+              fails.append("JS syntax error:\n" + (r.stderr or r.stdout))
+          else:
+              print("ok: inline script parses")
+
+          ids = set(re.findall(r'\bid="([^"]+)"', src))
+          refs = set(re.findall(r"""\$\(\s*['"]#([A-Za-z0-9_-]+)""", js))
+          missing = sorted(refs - ids)
+          if missing:
+              fails.append("JS references element ids that do not exist: " + ", ".join("#" + m for m in missing))
+          else:
+              print(f"ok: all {len(refs)} referenced element ids exist")
+
+          ext = sorted(set(re.findall(r'(?:src|href)="(https?://[^"]+)"', src)))
+          if ext:
+              fails.append("external resources break the offline claim: " + ", ".join(ext))
+          else:
+              print("ok: no external resources (stays offline)")
+
+          for needle in ("localStorage", "undertow.v1", "v-outcome"):
+              if needle not in src:
+                  fails.append("expected marker missing: " + needle)
+          print("ok: expected markers present")
+
+          if fails:
+              print("\nFAILED\n" + "\n".join("- " + f for f in fails))
+              sys.exit(1)
+          print("\nall checks passed")
+          PY

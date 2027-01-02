@@ -1,62 +1,89 @@
-name: Build TEOAN APK
+name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - '.github/workflows/build.yml'
   pull_request:
-    branches: [ "main", "master" ]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     name: Build APK
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '17'
           distribution: 'temurin'
           cache: gradle
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
         with:
-          # Explicitly request modern packages (the old "tools" package is dead)
           packages: >
             platform-tools
             platforms;android-35
             build-tools;35.0.0
-            cmdline-tools;latest
 
-      - name: Grant execute permission for gradlew
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Verify the tests actually ran
         run: |
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-          else
-            echo "No gradlew found."
-            echo "You need to open the project once in Android Studio so it generates the Gradle wrapper,"
-            echo "then commit and push the gradlew + gradle/wrapper/ files."
-            exit 1
-          fi
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = failures = skipped = 0
+          for f in glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              r = ET.parse(f).getroot()
+              total += int(r.get("tests", 0))
+              failures += int(r.get("failures", 0)) + int(r.get("errors", 0))
+              skipped += int(r.get("skipped", 0))
+          print(f"tests={total} failures={failures} skipped={skipped}")
+          assert total >= 7, f"only {total} tests ran - expected at least 7"
+          assert failures == 0, f"{failures} failing tests"
+          assert skipped == 0, f"{skipped} skipped tests"
+          print("all tests executed")
+          PY
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
         with:
-          name: TEOAN-debug
+          name: fanout-debug
           path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
+          if-no-files-found: error
 
-      - name: Upload Release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TEOAN-release
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: ignore
+      - name: Summary
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "### APK built" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "\`$(basename "$APK")\` — $(du -h "$APK" | cut -f1)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Download it from the **Artifacts** section of this run." >> $GITHUB_STEP_SUMMARY

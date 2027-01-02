@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07080a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Undertow">
+<title>Undertow</title>
+<style>
+  :root{
+    --bg:#07080a; --panel:#0e1014; --panel2:#13161c; --line:#1b1f27;
+    --text:#e8eaf0; --dim:#7c8598; --faint:#4a5262;
+    --accent:#5eead4; --warm:#f0b429;
+    --r:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.45 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    font-variant-numeric:tabular-nums;
+    overscroll-behavior-y:contain;
+  }
+  .app{
+    max-width:480px; margin:0 auto; min-height:100%;
+    padding:calc(20px + env(safe-area-inset-top)) 18px calc(96px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column;
+  }
+
+  .hdr{padding:6px 2px 22px}
+  .brand{font-size:12px; letter-spacing:.34em; color:var(--faint); font-weight:600}
+  .sub{margin-top:7px; font-size:13px; color:var(--dim)}
+
+  .view{display:none; flex:1; flex-direction:column}
+  .view.on{display:flex}
+  .grow{flex:1}
+
+  .big{
+    width:100%; border:1px solid var(--line); border-radius:22px;
+    background:radial-gradient(120% 100% at 50% 0%,#141b21 0%,var(--panel) 62%);
+    color:var(--text); padding:44px 20px; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:9px;
+    transition:transform .12s ease, border-color .2s ease, background .2s ease;
+  }
+  .big:active{transform:scale(.985); border-color:#2b3644}
+  .big-main{font-size:26px; font-weight:650; letter-spacing:-.015em}
+  .big-sub{font-size:12.5px; color:var(--dim); letter-spacing:.02em}
+
+  .todayline{margin-top:16px; text-align:center; font-size:13px; color:var(--dim); min-height:20px}
+  .todayline b{color:var(--text); font-weight:600}
+
+  .tabs{
+    position:fixed; left:0; right:0; bottom:0; z-index:20;
+    display:flex; justify-content:center; gap:4px;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top,var(--bg) 62%,transparent);
+    backdrop-filter:blur(6px);
+  }
+  .tab{
+    flex:1; max-width:140px; border:0; background:transparent; color:var(--faint);
+    font:inherit; font-size:12px; letter-spacing:.06em; padding:11px 6px;
+    border-radius:11px; cursor:pointer; transition:color .15s, background .15s;
+  }
+  .tab.on{color:var(--text); background:#12151b}
+  .tabs.hide{display:none}
+
+  .label{font-size:11.5px; letter-spacing:.16em; color:var(--faint); margin:26px 0 11px}
+  .scale{display:grid; grid-template-columns:repeat(5,1fr); gap:8px}
+  .step{
+    border:1px solid var(--line); background:var(--panel); color:var(--dim);
+    border-radius:12px; padding:15px 0; font:inherit; font-size:15px; cursor:pointer;
+    transition:.15s;
+  }
+  .step.on{background:#182430; border-color:#2f5f6b; color:var(--accent)}
+  .step small{display:block; font-size:9.5px; letter-spacing:.04em; margin-top:3px; opacity:.72}
+
+  .chips{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{
+    border:1px solid var(--line); background:var(--panel); color:var(--dim);
+    border-radius:999px; padding:9px 14px; font:inherit; font-size:13px; cursor:pointer;
+    transition:.15s;
+  }
+  .chip.on{background:#16232b; border-color:#2c5b66; color:#a7f3e6}
+
+  .btn{
+    width:100%; border-radius:13px; padding:16px; font:inherit; font-size:15px; font-weight:600;
+    cursor:pointer; border:1px solid transparent; transition:.15s;
+  }
+  .btn:active{transform:scale(.99)}
+  .btn.primary{background:var(--accent); color:#04120f}
+  .btn.ghost{background:transparent; border-color:var(--line); color:var(--dim); font-weight:500}
+  .btn.warm{background:var(--warm); color:#1a1204}
+  .stack{display:grid; gap:10px; margin-top:28px}
+
+  .surfwrap{display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; gap:30px}
+  .ring{position:relative; width:min(74vw,300px); aspect-ratio:1}
+  .ring-track,.ring-prog{position:absolute; inset:0; border-radius:50%}
+  .ring-track{background:#12151b}
+  .ring-prog{
+    background:conic-gradient(var(--accent) calc(var(--p,0) * 1%), #12151b 0);
+    -webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px));
+            mask:radial-gradient(farthest-side,#0000 calc(100% - 9px),#000 calc(100% - 8px));
+  }
+  .ring-inner{
+    position:absolute; inset:9px; border-radius:50%; background:#0a0c10;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  }
+  .ring-inner.breathe{animation:breathe 10s ease-in-out infinite}
+  @keyframes breathe{
+    0%,100%{transform:scale(.955)}
+    40%{transform:scale(1.035)}
+    70%{transform:scale(.985)}
+  }
+  @media (prefers-reduced-motion:reduce){ .ring-inner.breathe{animation:none} }
+  .ring-time{font-size:44px; font-weight:300; letter-spacing:-.02em}
+  .ring-label{font-size:11px; letter-spacing:.28em; color:var(--faint)}
+  .surfnote{font-size:13px; color:var(--dim); text-align:center; max-width:290px; line-height:1.55}
+
+  .outcome{display:grid; gap:10px; width:100%}
+
+  .cards{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:16px}
+  .card .k{font-size:11px; letter-spacing:.12em; color:var(--faint)}
+  .card .v{font-size:23px; font-weight:600; margin-top:7px; letter-spacing:-.02em}
+  .card .v small{font-size:13px; color:#8b95a8; font-weight:500; margin-left:2px}
+
+  .bars{display:flex; align-items:flex-end; gap:5px; height:92px; margin-top:4px}
+  .bar{flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:6px; height:100%}
+  .bar i{
+    display:block; width:100%; border-radius:3px 3px 1px 1px;
+    background:#1d2a33; min-height:3px; transition:background .2s;
+  }
+  .bar.today i{background:var(--accent)}
+  .bar span{font-size:9.5px; color:var(--faint)}
+  .bar.zero i{background:#141821}
+
+  .hours{display:flex; align-items:flex-end; gap:2px; height:64px}
+  .hours i{flex:1; background:#1b2530; border-radius:2px; min-height:2px}
+  .hours i.hot{background:#2f5f6b}
+  .hourlbl{display:flex; justify-content:space-between; font-size:10px; color:var(--faint); margin-top:7px}
+
+  .taglist{display:grid; gap:8px}
+  .tagrow{display:flex; align-items:center; gap:10px; font-size:13.5px}
+  .tagrow .n{color:var(--dim); min-width:104px}
+  .tagrow .track{display:block; flex:1; height:6px; background:#141821; border-radius:3px; overflow:hidden}
+  .tagrow .fill{display:block; height:100%; background:linear-gradient(90deg,#2f6f78,#5eead4); border-radius:3px; min-width:3px}
+  .tagrow .c{color:var(--faint); font-size:12px; min-width:22px; text-align:right}
+
+  .empty{color:var(--faint); font-size:13px; padding:26px 2px; text-align:center; line-height:1.6}
+
+  .rows{display:grid; gap:1px; background:var(--line); border-radius:var(--r); overflow:hidden}
+  .row{background:var(--panel); padding:13px 14px; display:flex; align-items:center; gap:12px}
+  .row .when{font-size:12px; color:var(--dim); min-width:74px}
+  .row .meta{flex:1; min-width:0}
+  .row .dots{font-size:11px; letter-spacing:2px; color:var(--accent)}
+  .row .tags{font-size:11.5px; color:var(--faint); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block}
+  .badge{font-size:10.5px; letter-spacing:.05em; padding:4px 8px; border-radius:6px; white-space:nowrap}
+  .badge.rode{background:#10241f; color:var(--accent)}
+  .badge.gave{background:#241d10; color:var(--warm)}
+  .badge.none{background:#171a20; color:var(--faint)}
+  .del{border:0; background:transparent; color:#39404d; font-size:17px; padding:4px 2px 4px 8px; cursor:pointer}
+
+  .foot{margin-top:30px; font-size:11.5px; color:#39404d; text-align:center; line-height:1.7}
+
+  .toast{
+    position:fixed; left:50%; bottom:calc(86px + env(safe-area-inset-bottom));
+    transform:translate(-50%,14px); opacity:0; pointer-events:none;
+    background:#182430; border:1px solid #2c5b66; color:#a7f3e6;
+    padding:11px 18px; border-radius:11px; font-size:13px;
+    transition:opacity .22s ease, transform .22s ease; z-index:40; max-width:88vw; text-align:center;
+  }
+  .toast.on{opacity:1; transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<main class="app">
+
+  <header class="hdr">
+    <div class="brand">UNDERTOW</div>
+    <div class="sub">log the pull. ride it out.</div>
+  </header>
+
+  <section class="view on" id="v-log">
+    <button class="big" id="bigLog">
+      <span class="big-main">It's here</span>
+      <span class="big-sub">tap to log the pull</span>
+    </button>
+    <div class="todayline" id="todayLine"></div>
+    <div class="grow"></div>
+  </section>
+
+  <section class="view" id="v-detail">
+    <div class="label">HOW STRONG</div>
+    <div class="scale" id="scale"></div>
+
+    <div class="label">WHAT'S AROUND IT</div>
+    <div class="chips" id="chips"></div>
+
+    <div class="stack">
+      <button class="btn primary" id="startSurf">Start the surf &middot; 3:00</button>
+      <button class="btn ghost" id="logOnly">Just log it</button>
+      <button class="btn ghost" id="cancelDetail">Cancel</button>
+    </div>
+  </section>
+
+  <section class="view" id="v-surf">
+    <div class="surfwrap">
+      <div class="ring">
+        <div class="ring-track"></div>
+        <div class="ring-prog" id="ringProg" style="--p:0"></div>
+        <div class="ring-inner breathe">
+          <div class="ring-time" id="ringTime">3:00</div>
+          <div class="ring-label">BREATHE</div>
+        </div>
+      </div>
+      <p class="surfnote" id="surfNote">Nothing to decide for three minutes. Just watch it crest.</p>
+    </div>
+    <div class="stack">
+      <button class="btn ghost" id="earlyOut">Done early</button>
+    </div>
+  </section>
+
+  <section class="view" id="v-outcome">
+    <div class="surfwrap" style="gap:22px">
+      <div class="ring" style="width:min(46vw,180px)">
+        <div class="ring-track"></div>
+        <div class="ring-inner">
+          <div class="ring-time" id="outTime" style="font-size:28px">3:00</div>
+          <div class="ring-label">SURFED</div>
+        </div>
+      </div>
+      <p class="surfnote">However that went, it's data. Nothing here is a score.</p>
+    </div>
+    <div class="outcome">
+      <button class="btn primary" data-out="rode">Rode it out</button>
+      <button class="btn warm" data-out="gave">Gave in</button>
+      <button class="btn ghost" data-out="still">Still going &mdash; 3 more minutes</button>
+    </div>
+  </section>
+
+  <section class="view" id="v-stats">
+    <div class="cards" id="cards"></div>
+
+    <div class="label">LAST 14 DAYS</div>
+    <div class="bars" id="bars"></div>
+
+    <div class="label">WHAT TIME IT HITS</div>
+    <div class="hours" id="hours"></div>
+    <div class="hourlbl"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>11p</span></div>
+
+    <div class="label">WHAT IT SHOWS UP WITH</div>
+    <div class="taglist" id="tagList"></div>
+
+    <p class="foot">
+      No streaks. No notifications. No nudging.<br>
+      This only shows you what you logged.
+    </p>
+  </section>
+
+  <section class="view" id="v-history">
+    <div class="rows" id="rows"></div>
+    <div class="stack">
+      <button class="btn ghost" id="exportBtn">Export CSV</button>
+      <button class="btn ghost" id="clearBtn" style="color:#5b3030">Clear all data</button>
+    </div>
+    <p class="foot">Stored only on this device. Nothing leaves it.</p>
+  </section>
+
+</main>
+
+<nav class="tabs" id="tabs">
+  <button class="tab on" data-tab="log">LOG</button>
+  <button class="tab" data-tab="stats">PATTERNS</button>
+  <button class="tab" data-tab="history">HISTORY</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORE = 'undertow.v1';
+  const SURF_SECONDS = 180;
+
+  const TAGS = [
+    'bored', 'lonely', 'stressed', 'late night', 'alone', 'doomscroll',
+    'cant sleep', 'angry', 'restless', 'procrastinating'
+  ];
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  let events = load();
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE);
+      if (!raw) return [];
+      const data = JSON.parse(raw);
+      return Array.isArray(data && data.events) ? data.events : [];
+    } catch (err) {
+      console.warn('load failed', err);
+      return [];
+    }
+  }
+
+  function persist() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ events }));
+    } catch (err) {
+      console.warn('save failed', err);
+      toast('Could not save - storage blocked');
+    }
+  }
+
+  const pad = n => String(n).padStart(2, '0');
+
+  function clock(totalSeconds) {
+    const s = Math.max(0, Math.round(totalSeconds));
+    return Math.floor(s / 60) + ':' + pad(s % 60);
+  }
+
+  function dayKey(ts) {
+    const d = new Date(ts);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function hourLabel(h) {
+    if (h === 0) return '12am';
+    if (h === 12) return '12pm';
+    return h < 12 ? h + 'am' : (h - 12) + 'pm';
+  }
+
+  function whenLabel(ts) {
+    const d = new Date(ts);
+    const now = new Date();
+    const time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (dayKey(ts) === dayKey(now.getTime())) return 'today ' + time;
+    if (dayKey(ts) === dayKey(now.getTime() - 864e5)) return 'yest ' + time;
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + time;
+  }
+
+  let toastTimer = 0;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('on'), 2200);
+  }
+
+  function show(id) {
+    $$('.view').forEach(v => v.classList.toggle('on', v.id === id));
+    $('#tabs').classList.toggle('hide', !['v-log', 'v-stats', 'v-history'].includes(id));
+    window.scrollTo(0, 0);
+  }
+
+  function syncTabs(name) {
+    $$('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
+  }
+
+  let draft = null;
+
+  function newDraft() {
+    draft = { t: Date.now(), intensity: 3, tags: [], surfAcc: 0 };
+  }
+
+  const INTENSITY_WORDS = ['faint', 'mild', 'clear', 'strong', 'loud'];
+
+  function buildScale() {
+    const wrap = $('#scale');
+    wrap.innerHTML = '';
+    for (let i = 1; i <= 5; i++) {
+      const b = document.createElement('button');
+      b.className = 'step';
+      b.dataset.n = String(i);
+      b.innerHTML = i + '<small>' + INTENSITY_WORDS[i - 1] + '</small>';
+      b.addEventListener('click', () => {
+        if (!draft) return;
+        draft.intensity = i;
+        paintScale();
+      });
+      wrap.appendChild(b);
+    }
+  }
+
+  function paintScale() {
+    $$('#scale .step').forEach(b => {
+      b.classList.toggle('on', !!draft && Number(b.dataset.n) === draft.intensity);
+    });
+  }
+
+  function buildChips() {
+    const wrap = $('#chips');
+    wrap.innerHTML = '';
+    TAGS.forEach(tag => {
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = tag;
+      b.dataset.tag = tag;
+      b.addEventListener('click', () => {
+        if (!draft) return;
+        const i = draft.tags.indexOf(tag);
+        if (i === -1) draft.tags.push(tag);
+        else draft.tags.splice(i, 1);
+        paintChips();
+      });
+      wrap.appendChild(b);
+    });
+  }
+
+  function paintChips() {
+    $$('#chips .chip').forEach(b => {
+      b.classList.toggle('on', !!draft && draft.tags.includes(b.dataset.tag));
+    });
+  }
+
+  let surf = null;
+
+  function startSurf() {
+    surf = {
+      start: Date.now(),
+      endAt: Date.now() + SURF_SECONDS * 1000,
+      total: SURF_SECONDS,
+      tick: 0
+    };
+    paintSurf();
+    show('v-surf');
+    surf.tick = setInterval(paintSurf, 200);
+  }
+
+  function paintSurf() {
+    if (!surf) return;
+    const now = Date.now();
+    const remainingMs = surf.endAt - now;
+    const elapsed = Math.max(0, (now - surf.start) / 1000);
+    const pct = Math.min(100, (elapsed / surf.total) * 100);
+
+    $('#ringProg').style.setProperty('--p', pct.toFixed(1));
+    $('#ringTime').textContent = clock(Math.max(0, remainingMs / 1000));
+
+    if (remainingMs <= 0) {
+      stopSurf();
+      askOutcome();
+    }
+  }
+
+  function stopSurf() {
+    if (surf && surf.tick) clearInterval(surf.tick);
+    if (surf) surf.tick = 0;
+  }
+
+  function surfedSeconds() {
+    if (!surf) return 0;
+    return Math.min(surf.total, Math.round((Date.now() - surf.start) / 1000));
+  }
+
+  function askOutcome() {
+    const total = (draft ? draft.surfAcc : 0) + surfedSeconds();
+    $('#outTime').textContent = clock(total);
+    $('#v-outcome').dataset.secs = String(total);
+    show('v-outcome');
+  }
+
+  function saveEvent(outcome) {
+    if (!draft) return;
+    const secs = Number($('#v-outcome').dataset.secs || 0);
+    events.push({
+      id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+      t: draft.t,
+      intensity: draft.intensity,
+      tags: draft.tags.slice(),
+      outcome: outcome || null,
+      surf: outcome === 'still' ? 0 : secs
+    });
+    persist();
+    draft = null;
+    surf = null;
+    renderAll();
+    syncTabs('log');
+    show('v-log');
+    toast(outcome === 'rode' ? 'Logged. Rode it out.' : 'Logged.');
+  }
+
+  function todaysEvents() {
+    const k = dayKey(Date.now());
+    return events.filter(e => dayKey(e.t) === k);
+  }
+
+  function renderTodayLine() {
+    const el = $('#todayLine');
+    const today = todaysEvents();
+    if (!today.length) { el.innerHTML = ''; return; }
+    const rode = today.filter(e => e.outcome === 'rode').length;
+    const gave = today.filter(e => e.outcome === 'gave').length;
+    let line = '<b>' + today.length + '</b> logged today';
+    if (rode) line += ' &middot; ' + rode + ' rode out';
+    if (gave) line += ' &middot; ' + gave + ' gave in';
+    el.innerHTML = line;
+  }
+
+  function renderCards() {
+    const wrap = $('#cards');
+
+    if (!events.length) {
+      wrap.innerHTML = '<div class="card" style="grid-column:1/-1">' +
+        '<div class="k">NO DATA YET</div>' +
+        '<div class="v" style="font-size:14px;font-weight:400;color:var(--dim);line-height:1.5">' +
+        'Log a few pulls and the pattern shows up here.</div></div>';
+      return;
+    }
+
+    const decided = events.filter(e => e.outcome === 'rode' || e.outcome === 'gave');
+    const rode = decided.filter(e => e.outcome === 'rode').length;
+    const MIN_SAMPLE = 8;
+    const pct = decided.length >= MIN_SAMPLE ? Math.round((rode / decided.length) * 100) : null;
+
+    const longest = events.reduce((m, e) => Math.max(m, e.surf || 0), 0);
+
+    const counts = new Array(24).fill(0);
+    events.forEach(e => { counts[new Date(e.t).getHours()] += 1; });
+    let peakHour = null, peak = 0;
+    counts.forEach((c, h) => { if (c > peak) { peak = c; peakHour = h; } });
+
+    const week = events.filter(e => e.t > Date.now() - 7 * 864e5).length;
+
+    const cards = [
+      ['THIS WEEK', week + '<small> logs</small>'],
+      ['RODE IT OUT', pct === null
+        ? '&mdash;<small>' + decided.length + '/' + MIN_SAMPLE + '</small>'
+        : pct + '<small>%</small>'],
+      ['LONGEST SURF', longest ? clock(longest) : '&mdash;'],
+      ['PEAK HOUR', peakHour === null ? '&mdash;' : hourLabel(peakHour)]
+    ];
+
+    wrap.innerHTML = cards.map(([k, v]) =>
+      '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'
+    ).join('');
+  }
+
+  function renderBars() {
+    const wrap = $('#bars');
+    const days = [];
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
+
+    for (let i = 13; i >= 0; i--) {
+      const ts = base.getTime() - i * 864e5;
+      const k = dayKey(ts);
+      days.push({
+        count: events.filter(e => dayKey(e.t) === k).length,
+        label: String(new Date(ts).getDate()),
+        today: i === 0
+      });
+    }
+
+    const max = Math.max(1, ...days.map(d => d.count));
+    wrap.innerHTML = days.map(d => {
+      const h = d.count === 0 ? 3 : Math.max(8, Math.round((d.count / max) * 74));
+      return '<div class="bar' + (d.today ? ' today' : '') + (d.count === 0 ? ' zero' : '') + '">' +
+        '<i style="height:' + h + 'px"></i><span>' + d.label + '</span></div>';
+    }).join('');
+  }
+
+  function renderHours() {
+    const counts = new Array(24).fill(0);
+    events.forEach(e => { counts[new Date(e.t).getHours()] += 1; });
+    const max = Math.max(1, ...counts);
+    $('#hours').innerHTML = counts.map(c => {
+      const h = c === 0 ? 2 : Math.max(6, Math.round((c / max) * 60));
+      const hot = c > 0 && c >= max * 0.66 ? ' class="hot"' : '';
+      return '<i' + hot + ' style="height:' + h + 'px"></i>';
+    }).join('');
+  }
+
+  function renderTags() {
+    const wrap = $('#tagList');
+    const tally = {};
+    events.forEach(e => (e.tags || []).forEach(t => { tally[t] = (tally[t] || 0) + 1; }));
+
+    const rows = Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    if (!rows.length) {
+      wrap.innerHTML = '<div class="empty">No tags yet. They make the pattern readable.</div>';
+      return;
+    }
+    const max = rows[0][1];
+    wrap.innerHTML = rows.map(([tag, n]) =>
+      '<div class="tagrow"><span class="n">' + tag + '</span>' +
+      '<span class="track"><span class="fill" style="width:' + Math.round((n / max) * 100) + '%"></span></span>' +
+      '<span class="c">' + n + '</span></div>'
+    ).join('');
+  }
+
+  function renderRows() {
+    const wrap = $('#rows');
+    if (!events.length) {
+      wrap.innerHTML = '<div class="row"><span class="when">&mdash;</span>' +
+        '<span class="meta" style="color:var(--faint);font-size:13px">Nothing logged yet.</span></div>';
+      return;
+    }
+
+    const sorted = events.slice().sort((a, b) => b.t - a.t).slice(0, 200);
+    wrap.innerHTML = sorted.map(e => {
+      const dots = '\u2022'.repeat(e.intensity);
+      const badge = e.outcome === 'rode' ? '<span class="badge rode">rode it out</span>' :
+                    e.outcome === 'gave' ? '<span class="badge gave">gave in</span>' :
+                    '<span class="badge none">logged</span>';
+      const tags = (e.tags && e.tags.length) ? e.tags.join(' \u00b7 ') : '';
+      const surfTxt = e.surf ? clock(e.surf) + ' surf' : '';
+      const sub = [tags, surfTxt].filter(Boolean).join(' \u00b7 ');
+      return '<div class="row">' +
+        '<span class="when">' + whenLabel(e.t) + '</span>' +
+        '<span class="meta"><span class="dots">' + dots + '</span>' +
+        (sub ? '<span class="tags">' + sub + '</span>' : '') + '</span>' +
+        badge +
+        '<button class="del" data-del="' + e.id + '" aria-label="delete">&times;</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function renderAll() {
+    renderTodayLine();
+    renderCards();
+    renderBars();
+    renderHours();
+    renderTags();
+    renderRows();
+  }
+
+  function csvCell(v) {
+    const s = String(v == null ? '' : v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function exportCsv() {
+    if (!events.length) { toast('Nothing to export yet'); return; }
+    const lines = ['timestamp,iso,intensity,tags,outcome,surf_seconds'];
+    events.slice().sort((a, b) => a.t - b.t).forEach(e => {
+      lines.push([
+        csvCell(e.t),
+        csvCell(new Date(e.t).toISOString()),
+        csvCell(e.intensity),
+        csvCell((e.tags || []).join('|')),
+        csvCell(e.outcome || ''),
+        csvCell(e.surf || 0)
+      ].join(','));
+    });
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'undertow-' + dayKey(Date.now()) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Exported ' + events.length + ' entries');
+  }
+
+  $('#bigLog').addEventListener('click', () => {
+    newDraft();
+    paintScale();
+    paintChips();
+    show('v-detail');
+  });
+
+  $('#startSurf').addEventListener('click', startSurf);
+
+  $('#logOnly').addEventListener('click', () => {
+    $('#v-outcome').dataset.secs = '0';
+    saveEvent(null);
+  });
+
+  $('#cancelDetail').addEventListener('click', () => {
+    draft = null;
+    syncTabs('log');
+    show('v-log');
+  });
+
+  $('#earlyOut').addEventListener('click', () => {
+    stopSurf();
+    askOutcome();
+  });
+
+  $$('#v-outcome [data-out]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const out = btn.dataset.out;
+      if (out === 'still') {
+        if (draft) draft.surfAcc = Number($('#v-outcome').dataset.secs || 0);
+        $('#surfNote').textContent = 'Another three minutes. Same deal - nothing to decide.';
+        startSurf();
+        return;
+      }
+      saveEvent(out);
+    });
+  });
+
+  $('#rows').addEventListener('click', ev => {
+    const btn = ev.target.closest('[data-del]');
+    if (!btn) return;
+    const id = btn.dataset.del;
+    const item = events.find(e => e.id === id);
+    if (!item) return;
+    if (!confirm('Delete this entry from ' + whenLabel(item.t) + '?')) return;
+    events = events.filter(e => e.id !== id);
+    persist();
+    renderAll();
+    toast('Deleted');
+  });
+
+  $('#exportBtn').addEventListener('click', exportCsv);
+
+  $('#clearBtn').addEventListener('click', () => {
+    if (!events.length) { toast('Already empty'); return; }
+    if (!confirm('Delete all ' + events.length + ' entries? This cannot be undone.')) return;
+    events = [];
+    persist();
+    renderAll();
+    toast('All data cleared');
+  });
+
+  $$('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      syncTabs(tab.dataset.tab);
+      show('v-' + tab.dataset.tab);
+    });
+  });
+
+  function installManifest() {
+    try {
+      const size = 512;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const g = c.getContext('2d');
+
+      g.fillStyle = '#07080a';
+      g.fillRect(0, 0, size, size);
+      g.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        g.strokeStyle = i === 1 ? '#5eead4' : '#22323a';
+        g.lineWidth = 26 - i * 4;
+        const y = 190 + i * 72;
+        g.beginPath();
+        g.moveTo(112, y);
+        g.bezierCurveTo(200, y - 52, 312, y + 52, 400, y);
+        g.stroke();
+      }
+
+      const icon = c.toDataURL('image/png');
+      const manifest = {
+        name: 'Undertow',
+        short_name: 'Undertow',
+        description: 'Log the pull. Ride it out.',
+        start_url: '.',
+        scope: '.',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#07080a',
+        theme_color: '#07080a',
+        icons: [{ src: icon, sizes: size + 'x' + size, type: 'image/png', purpose: 'any maskable' }]
+      };
+
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+      document.head.appendChild(link);
+
+      const apple = document.createElement('link');
+      apple.rel = 'apple-touch-icon';
+      apple.href = icon;
+      document.head.appendChild(apple);
+    } catch (err) {
+      console.warn('manifest skipped', err);
+    }
+  }
+
+  buildScale();
+  buildChips();
+  installManifest();
+  renderAll();
+  syncTabs('log');
+
+  window.addEventListener('beforeunload', stopSurf);
+})();
+</script>
+</body>
+</html>
