@@ -515,7 +515,8 @@
 
     const decided = events.filter(e => e.outcome === 'rode' || e.outcome === 'gave');
     const rode = decided.filter(e => e.outcome === 'rode').length;
-    const pct = decided.length ? Math.round((rode / decided.length) * 100) : null;
+    const MIN_SAMPLE = 8;
+    const pct = decided.length >= MIN_SAMPLE ? Math.round((rode / decided.length) * 100) : null;
 
     const longest = events.reduce((m, e) => Math.max(m, e.surf || 0), 0);
 
@@ -528,7 +529,9 @@
 
     const cards = [
       ['THIS WEEK', week + '<small> logs</small>'],
-      ['RODE IT OUT', pct === null ? '&mdash;' : pct + '<small>%</small>'],
+      ['RODE IT OUT', pct === null
+        ? '&mdash;<small>' + decided.length + '/' + MIN_SAMPLE + '</small>'
+        : pct + '<small>%</small>'],
       ['LONGEST SURF', longest ? clock(longest) : '&mdash;'],
       ['PEAK HOUR', peakHour === null ? '&mdash;' : hourLabel(peakHour)]
     ];
