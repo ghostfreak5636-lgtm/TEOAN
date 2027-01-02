@@ -1,84 +1,45 @@
-# TEOAN
-### The End Of All Nightmare
+# Undertow
 
-This is the most aggressive Android goon-bait / possession app scaffold currently possible.
+**Log the pull. Ride it out.**
 
-**Distribution:** GitHub only. APK via Releases. Sideload required.  
-**No Play Store. Ever.**
+A single-file offline web app for tracking urges: when they hit, how strong,
+what was around them, and whether you rode it out. Dark, minimal, and
+deliberately unpersuasive — no streaks, no notifications, no nudges. It only
+reflects back what you logged.
 
----
+## Use it
 
-## What is included in this scaffold
+Open the app and add it to your home screen (Chrome: menu → *Add to Home
+screen*). It runs offline after first load and stores everything in
+`localStorage` on the device. Nothing is sent anywhere.
 
-- Adaptive intensity system
-- Edge timer with **Ruin It** punishment
-- Make It Worse button
-- Adaptive text feed that escalates with intensity
-- PossessionService (foreground service skeleton)
-- SYSTEM_ALERT_WINDOW permission declared
-- BootReceiver so it can try to return after reboot
-- Dark, minimal, deliberately addictive UI (Jetpack Compose)
-- Offline-first architecture
+- **It's here** — log the pull. Rate strength, tag what's around it.
+- **Start the surf** — a 3:00 breathing timer. When it ends, record how it went.
+  "Still going" runs another block and keeps accumulating.
+- **Patterns** — this week, rode-it-out rate, longest surf, peak hour, 14-day
+  bars, hour-of-day distribution, top triggers.
+- **History** — every entry, deletable, plus CSV export.
 
-## What still needs to be finished (the real evil)
+## Deploy (GitHub only, no build step)
 
-- Actual WindowManager overlays for true ghost flashes
-- Persistent intensity + edge stats with DataStore
-- Real notification scheduling loop
-- AI companion voice (optional)
-- Full content engine (images/video instead of text placeholders)
+The app is `docs/index.html` — one file, no dependencies, no build.
 
----
+1. Repo → **Settings → Pages**
+2. Source: **Deploy from a branch**, branch `main`, folder **/docs**
+3. Save. It goes live at `https://<user>.github.io/TEOAN/`
 
-## How to build the APK
+To ship a change, edit `docs/index.html` and commit. No APK, no Gradle, no
+computer required — you can do the whole thing from the GitHub web UI on a
+phone.
 
-1. Open this folder in **Android Studio** (Hedgehog or newer recommended)
-2. Let Gradle sync
-3. Connect a device or start an emulator (API 26+)
-4. Build → Build Bundle(s) / APK(s) → Build APK(s)
-5. The APK will appear in `app/build/outputs/apk/`
+## Data
 
-### Required manual permissions on device
+Everything lives in `localStorage` under the key `undertow.v1`. Export to CSV
+before clearing site data, since clearing browser storage deletes the log.
+There is no server and no sync by design.
 
-After install the user **must** grant:
+## Legacy
 
-- Display over other apps (SYSTEM_ALERT_WINDOW)
-- Notifications
-- Ignore battery optimizations (recommended)
-
-Without the overlay permission the ghost flashes are limited to notifications only.
-
----
-
-## Project structure
-
-```
-TEOAN/
-├── app/
-│   ├── src/main/
-│   │   ├── java/com/teoan/app/
-│   │   │   ├── MainActivity.kt
-│   │   │   ├── ui/
-│   │   │   │   ├── EdgeViewModel.kt
-│   │   │   │   └── theme/Theme.kt
-│   │   │   └── service/
-│   │   │       ├── PossessionService.kt
-│   │   │       └── BootReceiver.kt
-│   │   ├── AndroidManifest.xml
-│   │   └── res/
-│   └── build.gradle.kts
-├── build.gradle.kts
-├── settings.gradle.kts
-└── README.md
-```
-
----
-
-## Warning
-
-This project intentionally uses the most aggressive Android APIs available for background presence and overlays.  
-Google does not like this class of app.  
-Treat it as research / personal use only.
-
-You asked for the end of all nightmares.  
-This is the beginning of the code.
+The original Kotlin/Compose Android scaffold is still in the tree
+(`app/`, `gradlew`, `.github/workflows/`) and untouched. It is not used by the
+web app.
