@@ -52,6 +52,23 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
+      - name: Verify the tests actually ran
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = failures = skipped = 0
+          for f in glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              r = ET.parse(f).getroot()
+              total += int(r.get("tests", 0))
+              failures += int(r.get("failures", 0)) + int(r.get("errors", 0))
+              skipped += int(r.get("skipped", 0))
+          print(f"tests={total} failures={failures} skipped={skipped}")
+          assert total >= 7, f"only {total} tests ran - expected at least 7"
+          assert failures == 0, f"{failures} failing tests"
+          assert skipped == 0, f"{skipped} skipped tests"
+          print("all tests executed")
+          PY
+
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
 
